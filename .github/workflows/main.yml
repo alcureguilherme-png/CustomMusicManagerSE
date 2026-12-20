@@ -1,0 +1,42 @@
+name: Build plugin
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch CommonLibSSE-NG
+        shell: bash
+        run: git clone --depth 1 --branch ng --recurse-submodules --shallow-submodules https://github.com/alandtse/CommonLibVR lib/commonlibsse-ng
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure
+        run: xmake f -y -m releasedbg -a x64
+
+      - name: Build
+        run: xmake build -y -v
+
+      - name: Collect DLL
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem -Path build -Recurse -Filter fnCustomMusicManager.dll | Select-Object -First 1
+          if (-not $dll) { throw "DLL not found" }
+          New-Item -ItemType Directory -Force -Path dist/SKSE/Plugins | Out-Null
+          Copy-Item $dll.FullName dist/SKSE/Plugins/
+          Get-ChildItem -Recurse dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fnCustomMusicManager-SE
+          path: dist
